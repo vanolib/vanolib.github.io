@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VanoLib: search and read all of arXiv</title>
+<meta name="description" content="Search, read and annotate papers from every arXiv category: mathematics, physics, computer science, biology, finance, statistics, engineering and economics. Updated every day.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c4643f'/%3E%3Cpath d='M9 9l7 15 7-15' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="css/vanolib.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+</head>
+<body>
+<div id="switch">
+  <button data-c="A">A · Paper</button>
+  <button data-c="B">B · Nocturne</button>
+  <button data-c="C">C · Studio</button>
+</div>
+
+<!-- ═════════ A ═════════ -->
+<section class="concept" id="A">
+  <div class="wrap">
+    <aside>
+      <div class="logo"><i>V</i><b>VanoLib</b></div>
+      <div class="nav on" data-f="all" data-l="Library">📚 Library <span class="n" id="A-nall"></span></div>
+      <div class="nav" data-f="read" data-l="To Read">★ To Read <span class="n" id="A-nread"></span></div>
+      <div class="nav" data-f="cont" data-l="In Progress">◐ In Progress <span class="n" id="A-ncont"></span></div>
+      <div class="scroll">
+        <div class="sec">Your fields <button id="A-more">Edit</button></div>
+        <div id="A-cats"></div>
+        <div class="sec">All of arXiv</div>
+        <div id="A-tree"></div>
+      </div>
+      <div class="sec">Year</div>
+      <select class="ysel" id="A-year" aria-label="Filter by year"></select>
+      <div class="side-foot"><span id="A-sync"></span><br>Data: <a href="https://arxiv.org" target="_blank" rel="noopener">arXiv</a> · <a href="https://github.com/yassine-aitmohamed/vanolib" target="_blank" rel="noopener">Code</a></div>
+    </aside>
+    <div class="list">
+      <div class="lh">
+        <button class="menu" id="A-menu" aria-label="Fields and filters">☰</button><h2 id="A-title">Library</h2>
+        <div class="count" id="A-count"></div>
+        <label class="search">⌕ <input id="A-q" placeholder="Title, author, field, arXiv id…"><kbd>/</kbd></label>
+      </div>
+      <div class="chips" id="A-chips"></div>
+      <div class="items" id="A-items"></div>
+    </div>
+    <div class="detail" id="A-detail"></div>
+  </div>
+  <button class="tgl" id="A-tgl" title="Theme">☾</button>
+  <div class="reader" id="A-reader"><div id="A-rh" style="height:100%"></div></div>
+</section>
+
+<!-- ═════════ B ═════════ -->
+<section class="concept" id="B">
+  <div class="wrap">
+    <nav class="rail">
+      <div class="lg">V</div>
+      <button class="on" title="Library" data-f="all">▤</button>
+      <button title="To Read" data-f="read">★<span class="b" id="B-nread"></span></button>
+      <div style="flex:1"></div>
+      <button title="Choose your fields" id="B-fields">◈</button>
+    </nav>
+    <div class="list">
+      <div class="lh">
+        <button class="cmd" id="B-cmd">⌕ Search or run a command… <kbd>⌘ K</kbd></button>
+        <div class="seg" id="B-seg"><button class="on" data-f="all">All</button><button data-f="read">To Read</button><button data-f="cont">In Progress</button></div>
+        <div class="two"><select class="ysel" id="B-cat" aria-label="Filter by field"></select><select class="ysel" id="B-year" aria-label="Filter by year"></select></div>
+        <div class="qchip" id="B-qchip" style="display:none"></div>
+      </div>
+      <div class="stats"><span><b id="B-tot"></b>papers</span><span style="margin-left:auto" id="B-sync"></span></div>
+      <div class="items" id="B-items"></div>
+    </div>
+    <div class="main">
+      <div class="tabs" id="B-tabs"></div>
+      <div class="rh" id="B-rh"></div>
+    </div>
+  </div>
+  <div class="pal" id="B-pal">
+    <div class="pbox">
+      <div class="pi">⌕ <input id="B-pq" placeholder="Search papers, authors, commands…"></div>
+      <div class="pres" id="B-pres"></div>
+      <div class="pfoot"><span>↑↓ navigate</span><span>↵ open</span><span>esc close</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ C ═════════ -->
+<section class="concept" id="C">
+  <div class="top">
+    <div class="lg" id="C-logo"><i>V</i>VanoLib</div>
+    <div class="crumb" id="C-crumb"></div>
+    <div class="tsearch">⌕ <input id="C-q" placeholder="Search the library…  ⌘K" style="flex:1"></div>
+  </div>
+  <div class="home" id="C-home"></div>
+  <div class="rd" id="C-rd">
+    <div class="rh" id="C-rh"></div>
+    <div class="rpan"><div class="rt" id="C-rt"><button class="on" data-t="notes">Notes</button><button data-t="info">Info</button></div><div id="C-rbody"></div></div>
+  </div>
+</section>
+
+<script src="js/reader.js"></script>
+<script src="js/library.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
