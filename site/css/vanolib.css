@@ -100,7 +100,7 @@ input,textarea{font:inherit;border:0;outline:0;background:none;color:inherit}
 /* ═════════ CONCEPT A — PAPER ═════════ */
 #A{--bg:#f4f1ea;--side:#ece8df;--pane:#faf8f3;--card:#fff;--tx:#1d1b18;--mu:#857f74;--fa:#b5afa3;--bd:rgba(40,30,10,.08);--ac:#c4643f;--acs:rgba(196,100,63,.1);--sh:0 1px 2px rgba(40,30,10,.04),0 6px 24px rgba(40,30,10,.05);background:var(--bg);color:var(--tx)}
 #A.dark{--bg:#161513;--side:#1b1a17;--pane:#1f1d1a;--card:#25231f;--tx:#ebe6dc;--mu:#958f83;--fa:#5f5a51;--bd:rgba(255,240,210,.07);--ac:#e08560;--acs:rgba(224,133,96,.14);--sh:0 1px 2px rgba(0,0,0,.3)}
-#A .wrap{display:grid;grid-template-columns:228px 410px 1fr;height:100%}
+#A .wrap{display:grid;grid-template-columns:262px 400px 1fr;height:100%}
 #A aside{background:var(--side);padding:22px 14px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--bd)}
 #A .logo{display:flex;align-items:center;gap:10px;padding:0 10px 22px}
 #A .logo i{width:28px;height:28px;border-radius:8px;background:var(--ac);color:#fff;font-style:normal;display:grid;place-items:center;font-family:Newsreader;font-size:17px;font-weight:600}
@@ -329,7 +329,7 @@ body.reading-A #switch{display:none}
 #A .sec button{margin-left:auto;font-size:11px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--ac)}
 #A .nav .n{padding-left:8px;white-space:nowrap}
 #A .nav.grp{gap:4px;padding-left:4px;color:var(--tx)}
-#A .chev{width:20px;height:20px;flex:none;border-radius:5px;color:var(--fa);font-size:10px}
+#A .chev{width:20px;height:20px;flex:none;border-radius:5px;color:var(--mu);font-size:15px;line-height:1}
 #A .chev:hover{background:var(--bd);color:var(--tx)}
 #A .gn,#A .cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #A .nav.sub{padding:5px 10px 5px 28px;font-size:12px;font-weight:400}
@@ -375,7 +375,7 @@ body.reading-A #switch{display:none}
 .fatal b{display:block;color:#1d1b18;font-size:16px}
 :focus-visible{outline:2px solid #c4643f;outline-offset:2px}
 input:focus-visible,.rview:focus-visible{outline:none}
-@media (max-width:1100px){#A .wrap{grid-template-columns:210px 330px 1fr}#A .detail{padding:56px 32px 100px}}
+@media (max-width:1100px){#A .wrap{grid-template-columns:236px 330px 1fr}#A .detail{padding:56px 32px 100px}}
 @media (max-width:900px){
   #switch{display:none}
   #A .wrap{grid-template-columns:1fr}
