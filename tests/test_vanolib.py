@@ -38,7 +38,7 @@ RECORDS = [
     rec(YM + ".00002", NOW, NOW, "Second paper of the month", [("Q", "Li")], "q-bio.NC", "Neurons & maps.\n  They fire."),
     rec(YM + ".00001", NOW, NOW, "First paper of the month", [("Q", "Li")], "astro-ph.GA", "Galaxies."),
 ]
-CALLS = {"n": 0, "expired": False, "busy": False}
+CALLS = {"n": 0, "expired": False, "busy": False, "sets": []}
 
 
 class Fake(BaseHTTPRequestHandler):
@@ -55,17 +55,21 @@ class Fake(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if "resumptionToken" in q:
-            start, until, pos = q["resumptionToken"].split("|")
+            start, until, pos, only = q["resumptionToken"].split("|")
             if not CALLS["expired"]:
                 CALLS["expired"] = True
                 return self.send('<error code="badResumptionToken">expired</error>')
         else:
-            start, until, pos = q["from"], q.get("until", "9999"), 0
-        found = sorted((r for r in RECORDS if start <= r[0] <= until), key=lambda r: r[0])
+            start, until, pos, only = q["from"], q.get("until", "9999"), 0, q.get("set", "")
+            CALLS["sets"].append(only)
+        parts = only.split(":")
+        name = ".".join(parts[-2:]) if len(parts) == 3 else parts[-1]
+        within = lambda r: any(c == name or c.startswith(name + ".") for c in r[1].partition("<categories>")[2].partition("<")[0].split())  # noqa: E731
+        found = sorted((r for r in RECORDS if start <= r[0] <= until and (not name or within(r))), key=lambda r: r[0])
         page, pos = found[int(pos):int(pos) + 1], int(pos) + 1
         if not found:
             return self.send('<error code="noRecordsMatch"/>')
-        token = f"{start}|{until}|{pos}" if pos < len(found) else ""
+        token = f"{start}|{until}|{pos}|{only}" if pos < len(found) else ""
         self.send("<ListRecords>" + "".join(r[1] for r in page)
                   + (f'<resumptionToken completeListSize="{len(found)}">{token}</resumptionToken>' if token else "") + "</ListRecords>")
 
@@ -97,7 +101,13 @@ class Test(unittest.TestCase):
         harvest.ENDPOINT = f"http://127.0.0.1:{server.server_port}/oai"
 
         self.assertFalse(harvest.run(budget=-1))                        # no time at all: stops cleanly
+        self.assertFalse(harvest.run(budget=5, first=["hep-th"]))       # the first categories, then a pause to publish
+        self.assertEqual(list(dict.fromkeys(CALLS["sets"]))[:3], ["physics:hep-th", "math:math:SG", "math:math:DG"])
+        lib = harvest.Library()
+        self.assertEqual({i for (i,) in lib.db.execute("SELECT id FROM papers")}, {"hep-th/9901001", "0704.0001", "dg-ga/9701001"})
+        lib.close()
         self.assertTrue(harvest.run())                                  # complete harvest
+        self.assertNotIn("math", CALLS["sets"][CALLS["sets"].index("math") + 1:])   # a category is collected once
         self.assertTrue(CALLS["expired"] and CALLS["busy"])             # expired token and busy server were met
         lib = harvest.Library()
         got = {r[0]: r for r in lib.db.execute("SELECT * FROM papers")}
@@ -136,6 +146,12 @@ class Test(unittest.TestCase):
         self.assertEqual(data("ids/2001")["2001.00005"], 3)
         self.assertEqual(data("abs/0")[5], "Neurons & maps. They fire.")
         server.shutdown()
+
+    def test_names_of_sets(self):
+        names = {c: harvest.oai_set(c) for c in ("math.SG", "math", "math-ph", "hep-th", "astro-ph.GA", "cs.LG", "cs", "q-bio.NC")}
+        self.assertEqual(names, {"math.SG": "math:math:SG", "math": "math", "math-ph": "physics:math-ph", "hep-th": "physics:hep-th",
+                                 "astro-ph.GA": "physics:astro-ph:GA", "cs.LG": "cs:cs:LG", "cs": "cs", "q-bio.NC": "q-bio:q-bio:NC"})
+        self.assertRaises(ValueError, harvest.oai_set, "maths.SG")
 
     def test_shards(self):
         import build_site as b
