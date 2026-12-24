@@ -16,7 +16,7 @@ const HOOKS={loadDoc:k=>api('get_reader',{uid:k}),persist:(k,s)=>api('save_state
 const rTheme=c=>(OV.settings.reader_theme||{})[c];
 const saveTheme=(c,t)=>{OV.settings.reader_theme={...(OV.settings.reader_theme||{}),[c]:t};api('settings',{reader_theme:OV.settings.reader_theme})};
 async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}}
-const syncLabel=()=>{if(!OV.generated)return'';const d=new Date(OV.generated).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});return(OV.progress<1?`arXiv history loading: ${Math.round(100*OV.progress)}% · `:'')+'Updated '+d};
+const syncLabel=()=>{if(!OV.generated)return'';const d=new Date(OV.generated).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});return(OV.progress<1?'Older papers are still being added · ':'')+'Updated '+d};
 const LISTENERS=[];const onOV=f=>LISTENERS.push(f);
 async function refreshOV(){const o=await api('overview');if(!o.error){OV=o;LISTENERS.forEach(f=>f())}return o}
 /* Infinite list helper */
@@ -85,7 +85,7 @@ function debounce(f,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(
   const row=(c,name,n,cls='')=>`<div class="nav ${cls} ${cat===c?'on':''}" data-c="${c}" title="${ESC(catName(c))}">${name}<span class="n">${fmtN(n)}</span></div>`;
   function side(){$('#A-nall').textContent=fmtN(OV.total);$('#A-nread').textContent=OV.to_read;$('#A-ncont').textContent=OV.in_progress;
     $('#A-cats').innerHTML=(OV.settings.pinned||[]).filter(c=>CATS[c]).map(c=>row(c,`<span class="dot" style="background:${catColor(c)}"></span>${c}`,CATS[c].count)).join('');
-    $('#A-tree').innerHTML=(META?META.groups:[]).map(([g,gn,gc,ar])=>{const o=groupsOpen.has(g);return `<div class="nav grp ${cat==='g-'+g?'on':''}" data-c="g-${g}"><button class="chev" data-g="${g}" aria-expanded="${o}" aria-label="${o?'Close':'Open'} ${ESC(gn)}">${o?'▾':'▸'}</button><span class="gn">${ESC(gn)}</span><span class="n">${fmtN(gc)}</span></div>`+
+    $('#A-tree').innerHTML=(META?META.groups:[]).map(([g,gn,gc,ar])=>{const o=groupsOpen.has(g);return `<div class="nav grp ${cat==='g-'+g?'on':''}" data-c="g-${g}"><button class="chev" data-g="${g}" aria-expanded="${o}" aria-label="${o?'Close':'Open'} ${ESC(gn)}">${o?'⌄':'›'}</button><span class="gn">${ESC(gn)}</span><span class="n">${fmtN(gc)}</span></div>`+
       (o?ar.map(([a,an,ac,cs])=>(ar.length>1&&cs.length>1?row('a-'+a,`<b>${ESC(an)}</b>`,ac,'sub arch'):'')+cs.map(([c,cn,cc])=>row(c,`<span class="cn">${ESC(cn)}</span>`,cc,'sub')).join('')).join(''):'')}).join('');
     $('#A-year').innerHTML=yearOpts(year);$('#A-sync').textContent=syncLabel()}
   function pickCat(c){cat=cat===c?'':c;f='all';if(cat&&CATS[cat])groupsOpen.add(CATS[cat].group);after(cat?catName(cat):'Library')}
