@@ -1,0 +1,111 @@
+name: Update library
+
+# Every day: collect the new and revised arXiv papers, rebuild the site and publish it.
+# arXiv publishes new metadata around 03:30 UTC. The second run catches up if the first one failed.
+# The first runs collect the whole archive: each one works for BUDGET minutes, publishes, then starts the next.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+    - cron: "23 15 * * *"
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", ".github/workflows/update.yml"]
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: "Minutes of harvesting before publishing"
+        default: "120"
+
+permissions:
+  contents: write      # the library is stored in the "data" release
+  pages: write
+  id-token: write
+  actions: write       # start the next run, keep the schedule active
+
+concurrency:
+  group: vanolib
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      complete: ${{ steps.harvest.outputs.complete }}
+      harvest: ${{ steps.harvest.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: python3 tests/test_vanolib.py
+
+      - name: Get the library
+        run: |
+          mkdir -p data
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Library data" --latest=false \
+            --notes "SQLite database of arXiv metadata, rebuilt every day by the Update library workflow. Decompress it with zstd -d."
+          name=$(gh release view data --json assets --jq '[.assets[] | select(.name | startswith("library-"))] | sort_by(.createdAt) | last | .name // empty')
+          if [ -n "$name" ]; then
+            gh release download data --pattern "$name" --output data/library.db.zst
+            zstd -q -d --rm data/library.db.zst
+          fi
+          python3 scripts/harvest.py --status
+
+      - name: Harvest arXiv
+        id: harvest
+        continue-on-error: true
+        run: python3 scripts/harvest.py --budget "${{ inputs.budget || (github.event_name == 'push' && '12') || '120' }}"
+
+      - name: Save the library
+        run: |
+          new="library-${{ github.run_id }}-${{ github.run_attempt }}.db.zst"
+          zstd -q -T0 -9 data/library.db -o "$new"
+          ls -l "$new"
+          gh release upload data "$new"
+          gh release view data --json assets --jq '.assets[].name' | { grep '^library-' || true; } | { grep -vx "$new" || true; } \
+            | xargs -r -I{} gh release delete-asset data {} --yes
+
+      - name: Build the site
+        run: python3 scripts/build_site.py
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+          retention-days: 1
+
+  publish:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  next:
+    needs: [update, publish]
+    if: ${{ always() && needs.update.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Keep the daily schedule active
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/update.yml/enable"
+      - name: Continue the first harvest
+        if: ${{ needs.update.outputs.complete == 'false' }}
+        run: gh workflow run update.yml --ref main -f budget=120
+      - name: Report a failed harvest
+        if: ${{ needs.update.outputs.harvest == 'failure' }}
+        run: |
+          echo "::error::arXiv could not be harvested completely. The site was published with the data already collected."
+          exit 1
