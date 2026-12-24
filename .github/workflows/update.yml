@@ -15,6 +15,9 @@ on:
       budget:
         description: "Minutes of harvesting before publishing"
         default: "120"
+      first:
+        description: "Categories to collect completely before the rest, such as math.SG,cs.LG"
+        default: ""
 
 permissions:
   contents: write      # the library is stored in the "data" release
@@ -61,7 +64,9 @@ jobs:
       - name: Harvest arXiv
         id: harvest
         continue-on-error: true
-        run: python3 scripts/harvest.py --budget "${{ inputs.budget || (github.event_name == 'push' && '12') || '120' }}"
+        env:
+          FIRST: ${{ inputs.first }}
+        run: python3 scripts/harvest.py --budget "${{ inputs.budget || (github.event_name == 'push' && '12') || '120' }}" --first "$FIRST"
 
       - name: Save the library
         run: |
