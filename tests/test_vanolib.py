@@ -62,6 +62,8 @@ class Fake(BaseHTTPRequestHandler):
         else:
             start, until, pos, only = q["from"], q.get("until", "9999"), 0, q.get("set", "")
             CALLS["sets"].append(only)
+            if start < "2005-09-16":
+                return self.send('<error code="badArgument">start date too early</error>')
         parts = only.split(":")
         name = ".".join(parts[-2:]) if len(parts) == 3 else parts[-1]
         within = lambda r: any(c == name or c.startswith(name + ".") for c in r[1].partition("<categories>")[2].partition("<")[0].split())  # noqa: E731
