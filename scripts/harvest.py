@@ -4,11 +4,13 @@ VanoLib harvester: every arXiv paper, in every category, through arXiv's officia
 
     python3 scripts/harvest.py                  update, then continue the complete harvest
     python3 scripts/harvest.py --budget 60      the same, but stop cleanly after 60 minutes
+    python3 scripts/harvest.py --first cs.LG,hep-th     collect these categories completely before the rest
     python3 scripts/harvest.py --status         show what has been collected
 
-The first runs walk the whole archive month by month, from today back to 2005 (arXiv stamps older papers
-from 2005 onwards). A complete harvest is about 3 million records and takes roughly ten hours. Progress is
-saved after every page: stop it at any time and run the same command again.
+The first runs collect the categories of FIRST from their beginning, cross-lists included, then walk the whole
+archive month by month, from today back to 2005 (arXiv stamps older papers from 2005 onwards). A complete harvest
+is about 3 million records and takes a few hours. Progress is saved after every page: stop it at any time and run
+the same command again.
 After that, each run only asks for the records that changed since the previous one.
 
 Everything goes in one SQLite file, data/library.db:
@@ -32,13 +34,14 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from taxonomy import base_id, id_month, normalize_categories, paper_date, sort_key  # noqa: E402
+from taxonomy import ARCHIVE_GROUP, base_id, id_month, normalize_categories, paper_date, sort_key  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.environ.get("VANOLIB_DB") or os.path.join(ROOT, "data", "library.db")
 ENDPOINT = os.environ.get("VANOLIB_OAI") or "https://oaipmh.arxiv.org/oai"
 USER_AGENT = "VanoLib/4.0 (+https://github.com/vanolib/vanolib.github.io)"
 PAUSE = float(os.environ.get("VANOLIB_PAUSE", "3"))     # seconds between two requests, as arXiv asks
+FIRST = ["math.SG", "math.DG", "math.AG", "math.RT", "math.QA", "math.RA", "math-ph", "math"]   # collected before the rest
 FIRST_MONTH = "2005-09"                                 # earliestDatestamp of the repository
 ABSTRACT_MONTHS = 36
 OAI = "{http://www.openarchives.org/OAI/2.0/}"
@@ -78,17 +81,16 @@ class Client:
             wait = PAUSE - (time.time() - self.last)
             if wait > 0:
                 time.sleep(wait)
+            self.last = time.time()                 # counted from the start of the request: a slow answer costs no extra wait
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
                 with urllib.request.urlopen(req, timeout=180, context=CTX if url.startswith("https") else None) as r:
                     body = r.read()
                     if r.headers.get("Content-Encoding") == "gzip":
                         body = gzip.decompress(body)
-                self.last = time.time()
                 return self.check(ET.fromstring(body))
             except urllib.error.HTTPError as e:
                 err = e
-                self.last = time.time()
                 if e.code in (400, 422) and "resumptionToken" in params:
                     raise BadToken(str(e))
                 if e.code not in (403, 408, 425, 429, 500, 502, 503, 504):
@@ -97,7 +99,6 @@ class Client:
                 delay = min(300, int(after)) if after.isdigit() else 10 * (attempt + 1)
             except (OSError, ET.ParseError, EOFError) as e:       # network problem or truncated answer
                 err = e
-                self.last = time.time()
                 delay = min(60, 5 * (attempt + 1))
             log(f"  {err}: trying again in {delay} s")
             time.sleep(delay if PAUSE else 0)
@@ -197,8 +198,19 @@ class Library:
 
 
 # ── harvest ─────────────────────────────────────────────────────────────────
-def walk(client, lib, name, start, until, deadline):
-    """Read every record whose datestamp is in [start, until]. Returns False when the time is up."""
+def oai_set(category):
+    """The name arXiv gives to a category or an archive: math.SG -> math:math:SG, hep-th -> physics:hep-th, math -> math."""
+    archive, _, subject = category.partition(".")
+    if archive not in ARCHIVE_GROUP:
+        raise ValueError(f"{category} is not an arXiv category")
+    if archive == ARCHIVE_GROUP[archive] and not subject:
+        return archive
+    return ":".join(filter(None, (ARCHIVE_GROUP[archive], archive, subject)))
+
+
+def walk(client, lib, name, start, until, deadline, only=None):
+    """Read every record whose datestamp is in [start, until], in the set only if one is given.
+    Returns False when the time is up."""
     saved = lib.state("page:" + name) or {}
     token, start = saved.get("token"), saved.get("from") or start
     pages = 0
@@ -210,7 +222,7 @@ def walk(client, lib, name, start, until, deadline):
                 root = client.get(verb="ListRecords", resumptionToken=token)
             else:
                 root = client.get(verb="ListRecords", metadataPrefix="arXiv", **{"from": start},
-                                  **({"until": until} if until else {}))
+                                  **({"until": until} if until else {}), **({"set": only} if only else {}))
         except BadToken as e:                       # tokens expire every day: start again from the last date read
             if not token:
                 raise
@@ -248,7 +260,7 @@ def progress(lib):
     return len([m for m in total if m in done]), len(total)
 
 
-def run(budget=None, all_abstracts=False):
+def run(budget=None, all_abstracts=False, first=()):
     """Returns True when the library is complete and up to date."""
     client, lib = Client(), Library(all_abstracts=all_abstracts)
     deadline = time.time() + budget * 60 if budget else None
@@ -266,7 +278,24 @@ def run(budget=None, all_abstracts=False):
             lib.db.commit()
         else:
             lib.set_state("harvest_started", now)
-        # 2. The complete harvest, most recent months first
+        # 2. The first categories, from their beginning to today
+        known, news = lib.state("sets_done", []), False
+        wanted = list(dict.fromkeys([*first, *FIRST]))
+        if set(months_back()) - set(lib.state("months_done", [])):
+            for category in wanted:
+                if category in known:
+                    continue
+                log(f"Category {category} ({lib.count()} papers)")
+                if not walk(client, lib, "set " + category, FIRST_MONTH + "-01", None, deadline, oai_set(category)):
+                    return False
+                known.append(category)
+                lib.set_state("sets_done", known)
+                lib.db.commit()
+                news = True
+        if news and budget:
+            log("The first categories are complete: they are published now, the next run collects the rest.")
+            return False
+        # 3. The complete harvest, most recent months first
         done = lib.state("months_done", [])
         started = lib.state("harvest_started")
         for month in months_back():
@@ -293,16 +322,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--budget", type=float, help="stop cleanly after this many minutes")
     ap.add_argument("--all-abstracts", action="store_true", help="keep the abstract of every paper")
+    ap.add_argument("--first", default="", help="categories to collect completely before the rest, such as math.SG,cs.LG")
     ap.add_argument("--status", action="store_true", help="show what has been collected and stop")
     a = ap.parse_args()
     if a.status:
         lib = Library()
         n, total = progress(lib)
-        print(f"{lib.count()} papers, {n}/{total} months harvested, last update {lib.state('last_update')}")
+        print(f"{lib.count()} papers, {n}/{total} months harvested, last update {lib.state('last_update')}, "
+              f"complete categories: {', '.join(lib.state('sets_done', [])) or 'none'}")
         return
-    complete = run(a.budget, a.all_abstracts)
+    first = [c for c in re.split(r"[\s,]+", a.first) if c]
+    for c in first:
+        oai_set(c)                                          # a wrong name is reported before the harvest starts
+    complete = run(a.budget, a.all_abstracts, first)
     if not complete:
-        log("Time is up. Progress is saved, the next run continues from here.")
+        log("Progress is saved, the next run continues from here.")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"complete={'true' if complete else 'false'}\n")
