@@ -37,7 +37,7 @@ from taxonomy import base_id, id_month, normalize_categories, paper_date, sort_k
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.environ.get("VANOLIB_DB") or os.path.join(ROOT, "data", "library.db")
 ENDPOINT = os.environ.get("VANOLIB_OAI") or "https://oaipmh.arxiv.org/oai"
-USER_AGENT = "VanoLib/4.0 (+https://github.com/yassine-aitmohamed/vanolib)"
+USER_AGENT = "VanoLib/4.0 (+https://github.com/vanolib/vanolib.github.io)"
 PAUSE = float(os.environ.get("VANOLIB_PAUSE", "3"))     # seconds between two requests, as arXiv asks
 FIRST_MONTH = "2005-09"                                 # earliestDatestamp of the repository
 ABSTRACT_MONTHS = 36
