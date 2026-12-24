@@ -30,7 +30,11 @@ There is no server. A daily GitHub Actions workflow does everything:
 
 `scripts/taxonomy.py` holds the list of categories. The database is kept in the [`data` release](../../releases/tag/data), not in the Git history, so the repository stays small.
 
-The first harvest covers the whole archive, about three million papers. It takes several hours, spread over several automatic runs. Until it is finished, the site says that older papers are still being added. After that, each run asks arXiv only for what changed.
+The first harvest covers the whole archive, about three million papers. It collects mathematics first, from the oldest paper to the newest, with symplectic geometry at the head (the list `FIRST` in `scripts/harvest.py`), then everything else. It takes a few hours, spread over several automatic runs. Until it is finished, the site says that older papers are still being added. After that, each run asks arXiv only for what changed.
+
+### Collect a category first
+
+Open [Actions, Update library](../../actions/workflows/update.yml), press *Run workflow* and write the categories in *Categories to collect completely before the rest*, such as `cs.LG,hep-th`. On your computer: `python3 scripts/harvest.py --first cs.LG,hep-th`. The harvester sends one request every three seconds, the limit set by arXiv.
 
 ## Run it on your computer
 
