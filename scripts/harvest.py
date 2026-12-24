@@ -42,7 +42,8 @@ ENDPOINT = os.environ.get("VANOLIB_OAI") or "https://oaipmh.arxiv.org/oai"
 USER_AGENT = "VanoLib/4.0 (+https://github.com/vanolib/vanolib.github.io)"
 PAUSE = float(os.environ.get("VANOLIB_PAUSE", "3"))     # seconds between two requests, as arXiv asks
 FIRST = ["math.SG", "math.DG", "math.AG", "math.RT", "math.QA", "math.RA", "math-ph", "math"]   # collected before the rest
-FIRST_MONTH = "2005-09"                                 # earliestDatestamp of the repository
+FIRST_DAY = "2005-09-16"                                # earliestDatestamp of the repository: arXiv refuses an earlier date
+FIRST_MONTH = FIRST_DAY[:7]
 ABSTRACT_MONTHS = 36
 OAI = "{http://www.openarchives.org/OAI/2.0/}"
 ARX = "{http://arxiv.org/OAI/arXiv/}"
@@ -286,7 +287,7 @@ def run(budget=None, all_abstracts=False, first=()):
                 if category in known:
                     continue
                 log(f"Category {category} ({lib.count()} papers)")
-                if not walk(client, lib, "set " + category, FIRST_MONTH + "-01", None, deadline, oai_set(category)):
+                if not walk(client, lib, "set " + category, FIRST_DAY, None, deadline, oai_set(category)):
                     return False
                 known.append(category)
                 lib.set_state("sets_done", known)
@@ -304,7 +305,7 @@ def run(budget=None, all_abstracts=False, first=()):
             n, total = progress(lib)
             log(f"Month {month} ({n}/{total} done, {lib.count()} papers)")
             until = None if month == started[:7] else month_end(month)
-            if not walk(client, lib, month, month + "-01", until, deadline):
+            if not walk(client, lib, month, max(month + "-01", FIRST_DAY), until, deadline):
                 return False
             done.append(month)
             lib.set_state("months_done", done)
