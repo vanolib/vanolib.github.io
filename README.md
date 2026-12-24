@@ -2,7 +2,7 @@
 
 Search, read and annotate papers from every arXiv category, in the browser.
 
-**Open it: https://yassine-aitmohamed.github.io/vanolib/**
+**Open it: https://vanolib.github.io/**
 
 ![VanoLib, Paper layout](docs/library.jpg)
 
@@ -37,8 +37,8 @@ The first harvest covers the whole archive, about three million papers. It takes
 Python 3.9 or later is enough, there is nothing to install.
 
 ```bash
-git clone https://github.com/yassine-aitmohamed/vanolib
-cd vanolib
+git clone https://github.com/vanolib/vanolib.github.io
+cd vanolib.github.io
 python3 scripts/harvest.py --budget 30     # collect for 30 minutes, the newest papers first
 python3 scripts/build_site.py
 python3 -m http.server -d dist
